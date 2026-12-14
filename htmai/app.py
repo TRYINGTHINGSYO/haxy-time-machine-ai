@@ -1,4 +1,6 @@
 import argparse
+import os
+from .onboarding import dependencies, guided_import
 import json
 from pathlib import Path
 import subprocess
@@ -13,6 +15,12 @@ from .git_intelligence import GitIndex,format_citation
 from .historian import Historian
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def default_data():
+    if getattr(sys, 'frozen', False):
+        return Path(os.environ.get('LOCALAPPDATA') or Path.home()) / 'HaxyTimeMachineAI'
+    return ROOT / 'data'
 
 
 def dump(value):
@@ -72,12 +80,16 @@ def dashboard(store, analyst, selected):
         print('mode cpu/auto/gpu/deterministic | model NAME/auto | ai on/off | quit')
         print('GIT INTELLIGENCE: git-add NAME PATH | git-search QUERY | git-ask QUERY')
         print('git-ai QUERY | git-show SHA | git-compare SHA SHA | git-timeline | cite N')
-        print('git-performance | monitor')
+        print('wizard (import local Git history) | dependencies | git-performance | monitor')
         try:
             line=input('observatory> ').strip()
             command,_,arg=line.partition(' ')
             if command in ('quit','q','exit'): break
-            if command=='git-add':
+            if command=='wizard':
+                selected=guided_import(gi,show=lambda text: print(clean(text))) or selected
+                last_sources=[]
+            elif command=='dependencies':dump(dependencies())
+            elif command=='git-add':
                 name,local=arg.split(' ',1);dump(gi.index(name,local.strip('"')));selected=name
             elif command in ('git-ask','git-ai'):
                 result=historian.ask(selected,arg,ai=command=='git-ai' and use_ai and mode!='deterministic',mode='cpu' if mode=='deterministic' else mode)
@@ -125,12 +137,13 @@ def dashboard(store, analyst, selected):
 def main():
     if hasattr(sys.stdout,'reconfigure'): sys.stdout.reconfigure(encoding='utf-8')
     p=argparse.ArgumentParser(description='Local Haxy repository analyst. No cloud inference or automatic downloads.')
-    p.add_argument('--data',type=Path,default=ROOT/'data')
+    p.add_argument('--data',type=Path,default=default_data())
     p.add_argument('--config',type=Path,default=ROOT/'config.json')
     p.add_argument('--repo',default='haxy')
     p.add_argument('--mode',choices=['cpu','auto','gpu','deterministic'])
     p.add_argument('--model')
     sub=p.add_subparsers(dest='command')
+    sub.add_parser('dependencies')
     sub.add_parser('dashboard');sub.add_parser('overview');sub.add_parser('doctor');sub.add_parser('rank');sub.add_parser('repos')
     ask=sub.add_parser('ask');ask.add_argument('question')
     search=sub.add_parser('search');search.add_argument('query')
@@ -150,6 +163,9 @@ def main():
     sub.add_parser('git-timeline')
     sub.add_parser('git-performance')
     args=p.parse_args()
+    if args.command=='dependencies':
+        dump(dependencies())
+        return
     store=None
     try:
         config=json.loads(args.config.read_text(encoding='utf-8'))

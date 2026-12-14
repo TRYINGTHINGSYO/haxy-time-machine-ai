@@ -1,5 +1,8 @@
 # Haxy Time Machine AI
 
+[Windows portable build and local import guide](WINDOWS.md) · Type `wizard` in the dashboard to index a local checkout.
+
+
 **An offline-first Git repository historian with local AI and verifiable historical code citations.**
 
 Explore how an ordinary Git project evolved: search commit messages and diffs, inspect changes at the correct historical lines, and optionally ask a small local Ollama model to explain the evidence. Deterministic retrieval and CPU inference are the defaults. No paid API, cloud inference, embeddings service or vector database is required.
