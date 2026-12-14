@@ -29,6 +29,27 @@ class HistoryFixture(unittest.TestCase):
     def test_complete_metadata(self):
         c=self.index.commit('fixture',self.second)
         self.assertEqual(c['parents'],[self.first]);self.assertEqual(c['author'],'Fixture Author')
+    def test_old_citation_survives_reindex_and_restart(self):
+        e=next(r for r in self.index.retrieve('fixture','None') if r['sha']==self.second and r['side']=='added')
+        original=self.index.open_evidence('fixture',e['id'])
+        self.index.index('fixture',self.path,max_patch=16)
+        self.store.close()
+        self.store=Store(self.root/'memory.sqlite3')
+        self.index=GitIndex(self.store)
+        saved=self.index.export_citation('fixture',e['id'])
+        self.assertTrue(saved['archived'])
+        self.assertEqual(saved['excerpt'],e['text'])
+        self.assertEqual(self.index.open_evidence('fixture',e['id'])['original_diff'],original['original_diff'])
+        self.assertEqual(self.index.retrieve('fixture','None'),[])
+        with self.assertRaises(ValueError):self.index.evidence('other',e['id'])
+        self.index.index('fixture',self.path)
+        self.assertFalse(self.index.export_citation('fixture',e['id'])['archived'])
+
+    def test_reject_conflicting_parent(self):
+        e=self.index.retrieve('fixture','parse')[0]
+        ref=dict(format_citation(e),parent_index=99,quote=e['text'])
+        h=Historian(self.store,self.root,{})
+        self.assertIsNone(h.validate_claim('fixture',dict(text='Review',sources=[ref]),{e['id']:e}))
     def test_added_exact_lines(self):
         es=[dict(r) for r in self.store.db.execute("SELECT * FROM git_evidence WHERE sha=? AND side='added'",(self.second,))]
         self.assertEqual(es[0]['start'],2);self.assertEqual(es[0]['end'],3)

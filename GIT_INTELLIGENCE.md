@@ -1,5 +1,20 @@
 # Git Intelligence
 
+## Portable historical evidence
+
+Run `python -m htmai.app --repo my-project git-export EVIDENCE_ID citation.json`
+to save one selected excerpt for ExSoftware Function Lab. Select an ID from
+`git-search`. Export requires a new destination. The version 1 document includes
+the repository alias, snapshot and change commits, historical path, parent
+index, line range, excerpt and checksum. It contains source code. Review before
+sharing. These coordinates alone cannot establish which binary was built.
+
+Schema 3 archives superseded evidence and the associated patch in the local
+database during reindexing. Archived rows remain available by ID through
+`git-open` and `git-export` but stay out of current search. This increases
+retention and disk usage. Evidence already discarded before the upgrade
+cannot be recovered automatically. Back up the closed database before upgrading.
+
 Point the existing app at an ordinary local repository. No remote write, checkout, hook, textconv filter, external diff driver, submodule execution, source execution, embedding service or cloud inference is involved. Python standard library, Git and optional local Ollama remain the only requirements.
 
 ## Quick start

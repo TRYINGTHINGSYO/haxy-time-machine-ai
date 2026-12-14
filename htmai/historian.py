@@ -21,6 +21,8 @@ class Historian:
             if not isinstance(ref,dict) or ref.get('id') not in allowed:return None
             e=allowed[ref['id']]
             expected=format_citation(e)
+            if 'parent_index' in ref and (type(ref['parent_index']) is not int or ref['parent_index']!=expected['parent_index']):
+                return None
             if set(ref)=={'id'}:
                 ref=dict(ref,quote=e['text'])
             if set(ref)!={'id','quote'}:

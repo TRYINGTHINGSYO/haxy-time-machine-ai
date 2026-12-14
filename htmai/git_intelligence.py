@@ -48,7 +48,9 @@ def migrate(db):
       path TEXT,snapshot_sha TEXT,side TEXT,start INTEGER,end INTEGER,text TEXT);
     CREATE INDEX IF NOT EXISTS git_evidence_repo ON git_evidence(repo,sha);
     CREATE VIRTUAL TABLE IF NOT EXISTS git_fts USING fts5(id UNINDEXED,repo UNINDEXED,text);
-    INSERT OR REPLACE INTO schema_versions VALUES('git_intelligence',2);
+    CREATE TABLE IF NOT EXISTS git_retired(id TEXT PRIMARY KEY,repo TEXT,body TEXT,patch_key TEXT,generation TEXT);
+    CREATE TABLE IF NOT EXISTS git_retired_patches(key TEXT PRIMARY KEY,patch TEXT);
+    INSERT OR REPLACE INTO schema_versions VALUES('git_intelligence',3);
     ''')
 
 
@@ -186,7 +188,24 @@ class GitIndex:
                     changes.append(change)
                     warnings.extend(sha+': '+change['path']+': '+w for w in change['warnings'])
             with self.db:
-                old_ids=[r[0] for r in self.db.execute('SELECT id FROM git_evidence WHERE repo=? AND sha=?',(repo,sha))]
+                previous=self.db.execute('SELECT * FROM git_evidence WHERE repo=? AND sha=?',(repo,sha)).fetchall()
+                old_ids=[r['id'] for r in previous]
+                retained={e['id'] for e in evidence}
+                # Archive only superseded evidence, in the replacement transaction.
+                # Never add archived rows to FTS or the current reachability window.
+                patches={}
+                if any(key not in retained for key in old_ids):
+                    for row in self.db.execute('SELECT body FROM git_changes WHERE repo=? AND sha=?',(repo,sha)):
+                        entry=json.loads(row[0])
+                        for name in (entry['path'],entry['old_path']):
+                            patches[entry['parent_index'],name]=entry['patch']
+                for row in previous:
+                    if row['id'] in retained:continue
+                    patch=patches.get((row['parent_index'],row['path']),'')
+                    key=digest(patch)
+                    self.db.execute('INSERT OR IGNORE INTO git_retired_patches VALUES(?,?)',(key,patch))
+                    self.db.execute('INSERT OR IGNORE INTO git_retired VALUES(?,?,?,?,?)',
+                                    (row['id'],repo,json.dumps(dict(row)),key,old['generation'] if old else None))
                 self.db.executemany('DELETE FROM git_fts WHERE id=?',[(i,) for i in old_ids]+[('commit:'+repo+':'+sha,)])
                 self.db.execute('DELETE FROM git_changes WHERE repo=? AND sha=?',(repo,sha))
                 self.db.execute('DELETE FROM git_evidence WHERE repo=? AND sha=?',(repo,sha))
@@ -223,16 +242,30 @@ class GitIndex:
 
     def evidence(self,repo,eid):
         row=self.db.execute('SELECT * FROM git_evidence WHERE id=? AND repo=?',(eid,repo)).fetchone()
-        if not row:raise ValueError('Unknown historical citation')
-        return dict(row)
+        if row:return dict(row)
+        archived=self.db.execute('SELECT body FROM git_retired WHERE repo=? AND id=?',(repo,eid)).fetchone()
+        if not archived:raise ValueError('Unknown historical citation or evidence unavailable before archival')
+        return dict(json.loads(archived[0]),archived=True)
 
     def open_evidence(self,repo,eid):
         e=self.evidence(repo,eid)
+        if e.get('archived'):
+            prior=self.db.execute('SELECT generation,patch FROM git_retired LEFT JOIN git_retired_patches ON patch_key=key WHERE repo=? AND id=?',(repo,eid)).fetchone()
+            return dict(citation=format_citation(e),evidence=e,original_diff=prior['patch'],
+                        generation=prior['generation'],note='Archived source from an earlier index configuration')
         changes=self.db.execute('SELECT body FROM git_changes WHERE repo=? AND sha=? AND parent_index=?',(repo,e['sha'],e['parent_index']))
         decoded=(json.loads(r[0]) for r in changes)
         patch=next((change['patch'] for change in decoded if e['path'] in (change['path'],change['old_path'])),'')
         return dict(citation=format_citation(e),evidence=e,original_diff=patch,
             note='Deleted lines resolve against parent snapshot; added/context lines against change snapshot. Stored offline diff is authoritative.')
+
+    def export_citation(self,repo,eid):
+        opened=self.open_evidence(repo,eid)
+        row=opened['evidence']
+        return dict(schema='haxy.citation',version=1,repository=repo,
+                    generation=opened.get('generation',self.registered(repo)['generation']),
+                    archived=bool(row.get('archived')),source=opened['citation'],
+                    excerpt=row['text'],excerpt_sha256=hashlib.sha256(row['text'].encode()).hexdigest())
 
     def retrieve(self,repo,query,limit=8,path=None,author=None,start=None,end=None):
         commits=self.commits(repo);active={c['sha']:c for c in commits}

@@ -159,6 +159,7 @@ def main():
     gs=sub.add_parser('git-search');gs.add_argument('query');gs.add_argument('--path');gs.add_argument('--author')
     show=sub.add_parser('git-show');show.add_argument('sha')
     op=sub.add_parser('git-open');op.add_argument('citation_id')
+    export=sub.add_parser('git-export');export.add_argument('citation_id');export.add_argument('output',type=Path)
     gc=sub.add_parser('git-compare');gc.add_argument('left');gc.add_argument('right')
     sub.add_parser('git-timeline')
     sub.add_parser('git-performance')
@@ -201,6 +202,10 @@ def main():
             path=args.path,author=args.author,start=timestamp(args.since),end=timestamp(args.until,True)))
         elif args.command=='git-show':dump(dict(commit=gi.commit(args.repo,args.sha),changes=gi.changes(args.repo,args.sha)))
         elif args.command=='git-open':dump(gi.open_evidence(args.repo,args.citation_id))
+        elif args.command=='git-export':
+            document=gi.export_citation(args.repo,args.citation_id)
+            with args.output.open('x',encoding='utf-8') as handle:
+                json.dump(document,handle,ensure_ascii=False,indent=2)
         elif args.command=='git-compare':dump(gi.compare(args.repo,args.left,args.right))
         elif args.command=='git-timeline':dump(gi.timeline(args.repo))
         elif args.command=='git-performance':
