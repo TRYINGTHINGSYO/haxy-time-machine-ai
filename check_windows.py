@@ -34,6 +34,7 @@ def check():
                                   capture_output=True, encoding='utf-8', timeout=60,
                                   env=env, cwd=root, check=True).stdout
 
+        assert 'History explorer initialized' in run('--check-gui')
         result = run(text=f'wizard\n{repo}\nfruit\n1\ny\ngit-ask kumquat\ncite 1\nquit\n')
         assert tip in result and 'fruit.py' in result and 'Error:' not in result
         rows = json.loads(run('--repo', 'fruit', 'git-search', 'kumquat'))

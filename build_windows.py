@@ -20,11 +20,14 @@ def build():
                     *[f'--add-data={ROOT / name}:.' for name in files],
                     str(ROOT / 'windows_entry.py')], cwd=ROOT, check=True)
     (output / 'Explore.cmd').write_text('@echo off\n"%~dp0Haxy.exe" --gui\n', encoding='ascii')
-    for name in ['LICENSE', 'XITUI_LICENSE.txt', 'THIRD_PARTY_NOTICES.md', 'README.md',
+    for name in ['LICENSE', 'XITUI_LICENSE.txt', 'THIRD_PARTY_NOTICES.md', 'README.md', 'CHANGELOG.md',
                  'GIT_INTELLIGENCE.md', 'WINDOWS.md']:
         shutil.copy2(ROOT / name, output)
     shutil.copy2(Path(sys.base_prefix) / 'LICENSE.txt', output / 'PYTHON-LICENSE.txt')
     shutil.copy2(Path(sys.base_prefix) / 'tcl/tk8.6/license.terms', output / 'TK-LICENSE.txt')
+    (output / 'docs').mkdir()
+    for name in ['Explorer.md', 'welcome.png', 'explorer.png']:
+        shutil.copy2(ROOT / 'docs' / name, output / 'docs')
     archive = Path(shutil.make_archive(str(output), 'zip', output.parent, output.name))
     archive.with_suffix('.zip.sha256').write_text(
         hashlib.sha256(archive.read_bytes()).hexdigest() + '  Haxy.zip\n', encoding='ascii')

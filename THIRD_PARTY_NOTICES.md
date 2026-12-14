@@ -2,7 +2,7 @@
 
 Haxy Time Machine AI is an independent tool inspired by [Haxy](https://github.com/xit-vcs/haxy). It is not an official Haxy project and is not affiliated with Haxy or xit-vcs.
 
-The application uses native Git subprocesses, Python's standard library (including SQLite), and optionally a separately installed Ollama server. These programs and any selected model retain their own licenses; their binaries, model weights and runtime data are not distributed here.
+The application uses native Git subprocesses, Python's standard library (including SQLite), and optionally a separately installed Ollama server. Git, Ollama and model weights are external. The portable Windows build includes CPython, SQLite and Tcl/Tk, with Python and Tk notices alongside the application. The PyInstaller bootloader is distributed under the GPL with its special exception for bundled programs. See https://pyinstaller.org/en/stable/license.html.
 
 The original application was developed for this project. Its original code, documentation and fictional demo fixture are released under the root MIT license at the owner's instruction. The Haxy event format informed the parser; this does not claim ownership of the format, platform, user reports or third-party repositories.
 

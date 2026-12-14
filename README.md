@@ -11,7 +11,7 @@ Haxy event reconstruction is an additional capability, not a requirement. This i
 
 [View a genuine captured dashboard transcript](docs/dashboard.txt). This is text from the running application, not a fabricated screenshot.
 
-### Offline history explorer
+## Offline history explorer
 
 Open Explore.cmd in the new Windows build or run `python -m htmai.explorer`.
 Select a result for its original diff and snapshot commit. [Synthetic walkthrough](docs/Explorer.md)

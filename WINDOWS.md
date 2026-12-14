@@ -23,3 +23,7 @@ Type a search term, press Enter and select a result to see its snapshot, line ra
 Reimport with the same project name to update the index. Keep your old folder and back up
 the local data directory before upgrading. Close the dashboard before rolling back to the old folder.
 If import fails, report the error category and Git version. Never attach the index or private diffs.
+
+For a noninteractive launch check, run Haxy.exe --check-gui. It initializes Tk in a
+temporary data directory, checks the initial panel and closes. To verify a fresh
+package on the build machine run python check_windows.py after building.

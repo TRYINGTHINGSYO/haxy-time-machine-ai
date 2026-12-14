@@ -15,7 +15,7 @@ Publication preparation replaces bundled historical user data with an original, 
 
 Limits: interpretations are not proof of causality; indexing is bounded; binary/oversized/shallow gaps are explicit; Haxy merged-event conflict processing is unsupported. Windows is release-tested. The aggregate performance report is a previously recorded development measurement, not a new release benchmark.
 
-## Unreleased Windows explorer
+## 0.2.0-preview.1 Windows explorer
 
 Added an optional offline history window, a lower memory retrieval path and unchanged-generation
 index reuse. Auto mode reduces local inference context when available RAM is low.
