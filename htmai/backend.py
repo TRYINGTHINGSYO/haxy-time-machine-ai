@@ -117,7 +117,10 @@ class Ollama:
                 fallback_reason = None
         else:
             fallback_reason = None
-        options = dict(num_ctx=max(1024, min(4096, int(self.config.get('num_ctx',4096)))),
+        context=max(1024,min(4096,int(self.config.get('num_ctx',4096))))
+        if mode == 'auto':
+            context=auto_context(context, hardware().get('ram_available_bytes'))
+        options = dict(num_ctx=context,
             num_predict=max(32,min(384,int(self.config.get('num_predict',384)))),
             temperature=float(self.config.get('temperature',.2)), num_gpu=gpu,
             num_thread=max(1,min(8,(os.cpu_count() or 4)//2)))
@@ -159,3 +162,11 @@ def inference_lock(data_dir):
     finally:
         if handle:
             handle.close()
+
+
+def auto_context(requested, available):
+    # Never increase a manually selected budget or start using a GPU automatically.
+    if available is None:
+        return min(2048, requested)
+    gib = available / 2**30
+    return min(requested, 1024 if gib < 4 else 2048 if gib < 8 else 4096)

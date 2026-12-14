@@ -11,6 +11,13 @@ Haxy event reconstruction is an additional capability, not a requirement. This i
 
 [View a genuine captured dashboard transcript](docs/dashboard.txt). This is text from the running application, not a fabricated screenshot.
 
+### Offline history explorer
+
+Open Explore.cmd in the new Windows build or run `python -m htmai.explorer`.
+Select a result for its original diff and snapshot commit. [Synthetic walkthrough](docs/Explorer.md)
+
+![Local history search using a fictional forecast project](docs/explorer.png)
+
 ## Why use it?
 
 Commit messages explain part of a project's history. Diffs show another part. This tool keeps them together, stores bounded evidence locally, and lets you inspect the exact source behind an explanation—including deleted code at its old parent snapshot.

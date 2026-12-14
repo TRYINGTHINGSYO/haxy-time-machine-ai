@@ -123,6 +123,11 @@ class GitIndex:
         limited=len(shas)>limit;shas=shas[:limit]
         options=dict(version=VERSION,max_files=max_files,max_patch=max_patch,shallow=shallow,limited=limited)
         generation=digest(dict(tip=tip,commits=shas,options=options))
+        if old and old['generation']==generation:
+            # Immutable tip, topology, shallow flag and all index options match.
+            return dict(repository=repo,indexed=0,reused=len(shas),commits=len(shas),tip=tip,
+                        shallow=shallow,limit_reached=limited,warnings=[],
+                        merge_policy='Separate diff against every available parent; never flatten a merge into a linear change')
         added=0;warnings=[]
         # Per-commit transactions permit restart after an interruption. Active generation changes only on success.
         for sha in reversed(shas):
@@ -224,7 +229,8 @@ class GitIndex:
     def open_evidence(self,repo,eid):
         e=self.evidence(repo,eid)
         changes=self.db.execute('SELECT body FROM git_changes WHERE repo=? AND sha=? AND parent_index=?',(repo,e['sha'],e['parent_index']))
-        patch=next((json.loads(r[0])['patch'] for r in changes if e['path'] in (json.loads(r[0])['path'],json.loads(r[0])['old_path'])),'')
+        decoded=(json.loads(r[0]) for r in changes)
+        patch=next((change['patch'] for change in decoded if e['path'] in (change['path'],change['old_path'])),'')
         return dict(citation=format_citation(e),evidence=e,original_diff=patch,
             note='Deleted lines resolve against parent snapshot; added/context lines against change snapshot. Stored offline diff is authoritative.')
 
@@ -246,28 +252,35 @@ class GitIndex:
             for i,r in enumerate(self.db.execute('SELECT id FROM git_fts WHERE git_fts MATCH ? AND repo=? ORDER BY bm25(git_fts) LIMIT 300',(expr,repo))):hits[r[0]]=max(1,20-i*.03)
         ranked=[]
         seeds={c['sha'] for c in commits if 'commit:'+repo+':'+c['sha'] in hits}
-        for row in self.db.execute('SELECT sha,id FROM git_evidence WHERE repo=?',(repo,)):
-            if row['id'] in hits:seeds.add(row['sha'])
+        if hits:
+            marks=','.join('?' for _ in hits)
+            seeds.update(row[0] for row in self.db.execute(
+                f'SELECT sha FROM git_evidence WHERE repo=? AND id IN ({marks})',(repo,*hits)))
         neighbors={p for c in commits if c['sha'] in seeds for p in c['parents']}
         neighbors.update(c['sha'] for c in commits if set(c['parents']) & seeds)
         # Candidate commits are bounded by the indexed window; patches remain in SQLite.
-        explicit=[c['sha'] for c in commits if any(c['sha'].startswith(s) for s in re.findall(r'\b[0-9a-f]{8,64}\b',query))]
+        prefixes=tuple(re.findall(r'\b[0-9a-f]{8,64}\b',query))
+        explicit={sha for sha in active if sha.startswith(prefixes)}
         for c in commits:
             sha=c['sha']
             if author and author.casefold() not in c['author'].casefold():continue
             if start is not None and c['timestamp']<start:continue
             if end is not None and c['timestamp']>end:continue
             msgscore=hits.get('commit:'+repo+':'+sha,0)*1.5
-            es=[dict(r) for r in self.db.execute('SELECT * FROM git_evidence WHERE repo=? AND sha=?',(repo,sha))]
-            if path:es=[e for e in es if path.casefold() in e['path'].casefold()]
-            for e in es:
-                score=hits.get(e['id'],0)+msgscore
+            # Rank narrow rows. Fetch patch text only for the final unique sources.
+            paths={}
+            for e in self.db.execute('SELECT id,sha,path,side,start,end,parent_index FROM git_evidence WHERE repo=? AND sha=?',(repo,sha)):
+                filename=e['path']
+                if path and path.casefold() not in filename.casefold():continue
+                if filename not in paths:
+                    lower=filename.lower()
+                    paths[filename]=sum(4 for t in tokens if t in lower)
+                score=hits.get(e['id'],0)+msgscore+paths[filename]
                 if path:score+=20
-                score+=sum(4 for t in tokens if t in e['path'].lower())
                 if sha in explicit:score+=50
                 if sha in neighbors:score+=1
                 if score and e['side'] in ('added','deleted'):score+=2
-                if not tokens and (not path or es):score+=1
+                if not tokens:score+=1
                 if score:ranked.append((score,e,c))
         ranked.sort(key=lambda r:(-r[0],-r[2]['timestamp'],r[1]['id']))
         result=[];seen=set();per_commit=collections.Counter()
@@ -277,7 +290,7 @@ class GitIndex:
             key=(e['sha'],e['path'],e['side'],e['start'],e['end'],e['parent_index'])
             if key in seen:continue
             if evolution and per_commit[e['sha']]>=2:continue
-            seen.add(key);e['commit_message']=c['message'];e['author']=c['author'];e['timestamp']=c['timestamp'];e['score']=round(score,3)
+            seen.add(key);e=self.evidence(repo,e['id']);e['commit_message']=c['message'];e['author']=c['author'];e['timestamp']=c['timestamp'];e['score']=round(score,3)
             result.append(e);per_commit[e['sha']]+=1
             if len(result)>=limit:break
         return result

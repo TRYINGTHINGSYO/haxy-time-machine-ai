@@ -14,3 +14,12 @@ Use a local drive and existing complete checkout for offline work. Avoid sync, w
 Build on Windows x64 in a clean checkout with Python 3.14 and PyInstaller 6.22.3.
 Run python -m unittest discover -v and python build_windows.py. Compare Get-FileHash dist\Haxy.zip
 with dist\Haxy.zip.sha256 before transferring the folder. The preview is unsigned.
+
+## History explorer
+
+Run Explore.cmd for a local graphical search window, or Haxy.exe for the terminal.
+Select Import folder, choose a trusted checkout and review the exact commit before importing.
+Type a search term, press Enter and select a result to see its snapshot, line range and original diff.
+Reimport with the same project name to update the index. Keep your old folder and back up
+the local data directory before upgrading. Close the dashboard before rolling back to the old folder.
+If import fails, report the error category and Git version. Never attach the index or private diffs.
