@@ -11,9 +11,14 @@ if __name__ == '__main__':
             root = tk.Tk()
             app = Explorer(root, Path(folder))
             try:
+                import time
+                deadline = time.monotonic() + 5
+                while not app.code.winfo_ismapped() and time.monotonic() < deadline:
+                    root.update()
+                    time.sleep(0.025)
                 root.update()
                 if not app.code.winfo_ismapped() or 'Find a change' not in app.code.get('1.0', 'end'):
-                    raise RuntimeError('Explorer startup check failed')
+                    raise RuntimeError(f'Explorer startup check failed (state={root.state()}, mapped={app.code.winfo_ismapped()})')
                 print('History explorer initialized')
             finally:
                 app.close()

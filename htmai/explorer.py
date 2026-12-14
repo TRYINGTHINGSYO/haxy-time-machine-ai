@@ -62,6 +62,12 @@ class Explorer:
         main.add(self.code, minsize=340)
         self.refresh()
         root.protocol('WM_DELETE_WINDOW', self.close)
+        # A launcher can start Tk hidden. An explicit GUI request must map
+        # the window after geometry negotiation, even without Explorer.
+        root.update_idletasks()
+        if not root.winfo_ismapped():
+            root.withdraw()
+            root.deiconify()
 
     def reset(self):
         self.rows = []
